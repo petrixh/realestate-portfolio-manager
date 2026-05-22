@@ -1,59 +1,67 @@
-# Spec-Driven Development Template
+# Lease Portfolio Manager
 
-A project template for building applications with AI by writing specifications instead of chat prompts. Specs in `spec/` are the single source of truth — the AI reads them, writes code, verifies the result visually, and writes tests.
+A commercial real-estate lease portfolio app built with **Vaadin Flow 25** + **Spring Boot 4** on **Java 25**. Landlords and admin staff track properties, tenants, leases, rent rolls, CAM reconciliations, maintenance requests, documents, and lease-expiration alerts — all in a single application.
 
-## Getting Started
+The full functional specification lives in [`spec/`](spec/); the app implements all nine use cases (UC-001 … UC-009).
 
-### 1. Know where the project-wide rules live
+## Look and feel
 
-These files describe the project as a whole. They ship with sensible defaults (Vaadin + Spring Boot stack, a working design system, standard structure), so **you don't have to edit anything to get going** — you can jump straight to writing a use case.
+### Dashboard
 
-Edit them when you want to deviate from the defaults or add project-specific context.
+Portfolio-wide overview: counts, total annual rent, paid/overdue payment tallies, active alerts, and upcoming expirations.
 
-| File | What goes here |
-|------|----------------|
-| `spec/project-context.md` | Vision, users, scope, constraints |
-| `spec/architecture.md` | Tech stack and application structure |
-| `spec/datamodel/datamodel.md` | Entities and relationships |
-| `spec/design-system.md` | Theme, components, visual standards |
-| `CLAUDE.md` | Instructions that always apply when Claude works in this repo |
+![Dashboard](docs/images/dashboard.png)
 
-If the AI keeps getting something wrong or makes a choice you disagree with, the fix is almost always to add or sharpen a rule in one of these files — not to repeat yourself in chat.
+### Leases
 
-### 2. Define use cases
+List of every lease with property, tenant, dates, annual rent, and a computed status badge (`active`, `expiring soon`, `expired`, `renewed`). Filter by status from the toolbar.
 
-Features are specified as use cases in `spec/use-cases/`. Each use case is one file describing one capability (e.g. "browse movies", "buy a ticket", "admin manages screenings").
+![Leases list](docs/images/leases.png)
 
-The fastest way is `/new-use-case` — it interviews you for the details and writes a filled-in file in `spec/use-cases/` for you. A fresh project may have no use cases yet; just run the command to add the first one.
+### Lease detail
 
-If you'd rather write it by hand, copy `spec/use-cases/use-case-template.md` to `use-case-NNN-short-name.md` and fill it in: main flow, business rules, acceptance criteria, routes.
+A tabbed detail view holds the four lease-scoped sub-views from the spec — **Details**, **Rent roll**, **CAM**, **Documents** — and the paths `/leases/{id}/rent-roll`, `/cam`, `/documents` deep-link to the right tab.
 
-### 3. Implement use cases one at a time
+![Lease detail](docs/images/lease-detail.png)
 
-**For most work, one command is all you need:** `/implement-use-case <name-or-number>`. It drives the whole flow — writes code, verifies the UI visually, writes tests, commits.
+### Maintenance
 
-Two helper skills exist for when you want to run a single step on its own:
+Property-scoped requests with priority (low / medium / high / urgent) and lifecycle status (open / in progress / completed). Toolbar filters by both.
 
-| Skill | Purpose |
-|-------|---------|
-| `/implement-use-case <name-or-number>` | Implements a use case end-to-end: writes code, runs visual verification, writes tests, commits |
-| `/visual-verification` | Runs Playwright against the app and checks the UI against the use case |
-| `/use-case-tests` | Writes and runs the automated tests for a use case |
+![Maintenance requests](docs/images/maintenance.png)
 
-`/implement-use-case` calls the other two as part of its flow, so you rarely need to invoke them directly.
+## Running it
 
-## A Typical Run-Through
+```bash
+./mvnw                            # dev mode (default goal: spring-boot:run)
+./mvnw test                       # run all tests
+./mvnw test -Dtest=ViewSmokeTest  # run only the route smoke test
+./mvnw clean package              # production build (JAR in target/)
+```
 
-Say you have three use cases: `use-case-001-browse-movies.md`, `use-case-002-buy-ticket.md`, `use-case-003-admin-screenings.md`.
+The dev environment used to build this repo only has JDK 21, even though `pom.xml` targets Java 25. Until JDK 25 is on `$PATH`, pass `-Djava.version=21`:
 
-1. **(Optional) Tweak the defaults.** Skim `spec/project-context.md` and `spec/architecture.md`. Fill in any `[bracketed placeholders]` you care about — or leave them; the defaults work.
-2. **Implement the first use case.** Run `/implement-use-case 001`. When it finishes you have a running application with browsing working, screenshots verified, tests passing, and a commit on the branch.
-3. **Review and adjust.** Run the app (`./mvnw` — see [DEVELOPMENT.md](DEVELOPMENT.md)), click through it. If something is off, update the use case file (or a project-wide rule) and re-run `/implement-use-case 001`.
-4. **Move on to the next use case.** Run `/implement-use-case 002`, then `/implement-use-case 003`. Don't move on until the previous one is fully done — code, visual check, tests, commit.
+```bash
+./mvnw -Djava.version=21
+```
 
-After all three you have an application that does the three things you specified, with tests covering each, and a spec folder that explains why everything looks the way it does.
+Then visit <http://localhost:8080>. A `DataSeeder` populates a handful of properties, tenants, leases, rent payments, CAM rows, and maintenance requests on every start.
 
-## More
+For more, see [DEVELOPMENT.md](DEVELOPMENT.md) (build details) and [CLAUDE.md](CLAUDE.md) (conventions and architectural rules for AI agents working in this repo).
 
-- [`spec/README.md`](spec/README.md) — full spec structure and workflow
-- [DEVELOPMENT.md](DEVELOPMENT.md) — build, run, and test commands
+## Architecture sketch
+
+- **Storage** — in-memory `ConcurrentHashMap`-backed repositories (`InMemoryRepository<T>` + one `@Repository` per entity). The architecture spec lists a database as `[e.g. PostgreSQL, H2]`; until a concrete choice is made, the in-memory layer keeps the surface area small and `pom.xml` untouched. Data resets on restart.
+- **Routing** — Vaadin Flow with URL templates (`@Route("leases/:id")`) and `BeforeEnterObserver`; navigation links pass `RouteParameters`.
+- **UI** — `MainLayout` (AppLayout + SideNav), one view per route, dialogs for CRUD, `Binder` for validation. Theme is Vaadin **Aura**; CSS uses only `--aura-*` and `--vaadin-*` tokens (no `--lumo-*`).
+- **Business logic** — `LeaseService` validates lease dates, generates the rent schedule, and recomputes status; `AlertService` regenerates expiration / renewal / overdue-rent alerts on demand. Both are plain `@Service` beans.
+
+## Tests
+
+- `ViewSmokeTest` — boots the full Spring context with `browserless-test-junit6` and navigates to every route in the app to catch view-construction regressions.
+
+## Known limitations
+
+- **No persistence** — data is in-memory; restarting clears all changes.
+- **No authentication** — every route is `@AnonymousAllowed`. Spring Security is not on the classpath; the login flow described in `spec/architecture.md` is not wired up.
+- **Document upload stores metadata only** — uploaded file bytes are not persisted to disk.
