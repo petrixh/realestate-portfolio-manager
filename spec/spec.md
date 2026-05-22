@@ -1,0 +1,2 @@
+Real Estate Lease Portfolio Manager
+A commercial lease portfolio management tool for landlords managing multiple properties, tenants, and lease agreements. Track rent rolls, renewal deadlines, CAM reconciliations, maintenance requests, and document storage with automated alerts for expiring leases.
